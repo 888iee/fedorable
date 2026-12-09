@@ -21,6 +21,14 @@
       tags:
         - deps
 
+    - name: Install Neovim 
+      ansible.builtin.package:
+        name: neovim
+        state: present
+      become: true
+      tags:
+        - neovim
+
     - name: create font directory
       ansible.builtin.file:
         path: ~/.local/share/fonts
