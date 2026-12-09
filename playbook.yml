@@ -15,7 +15,6 @@
         - curl
         - wget
         - git
-        - neovim
         - stow
       become: true
       tags:
@@ -190,3 +189,55 @@
       tags:
         - bluetui
 
+    - name: Install Flatpak 
+      ansible.builtin.package:
+        name: flatpak
+        state: present
+      become: true
+      tags:
+        - flatpak
+
+    - name: Flatpak | Install update services
+      ansible.builtin.copy:
+        dest: "{{ item.dir }}/flatpak-update.service"
+        mode: "0644"
+        content: |
+          [Service]
+          Type=oneshot
+          ExecStart=/usr/bin/flatpak update --{{ item.scope }} --noninteractive --assumeyes
+      loop:
+        - { scope: system, dir: /etc/systemd/system }
+        - { scope: user, dir: /etc/systemd/user }
+      become: true
+      tags: flatpak
+
+    - name: Flatpak | Install update timers
+      ansible.builtin.copy:
+        dest: "{{ item }}/flatpak-update.timer"
+        mode: "0644"
+        content: |
+          [Timer]
+          OnCalendar=daily
+          RandomizedDelaySec=1h
+          Persistent=true
+
+          [Install]
+          WantedBy=timers.target
+      loop:
+        - /etc/systemd/system
+        - /etc/systemd/user
+      become: true
+      tags: flatpak
+
+    - name: Flatpak | Enable update timers
+      ansible.builtin.systemd_service:
+        name: flatpak-update.timer
+        scope: "{{ item.scope }}"
+        enabled: true
+        state: "{{ item.state | default(omit) }}"
+        daemon_reload: "{{ item.daemon_reload | default(omit) }}"
+      loop:
+        - { scope: system, state: started, daemon_reload: true }
+        - { scope: global }
+      become: true
+      tags: flatpak
